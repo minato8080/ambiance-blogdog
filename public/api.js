@@ -8,3 +8,16 @@ async function apiFetch(path) {
   }
   return res;
 }
+
+// クロールで集めた値は外部の誰でも書けるため、innerHTML に入れる前に必ずこの関数を通す。
+function escapeHtml(value) {
+  const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(value).replace(/[&<>"']/g, (c) => entities[c]);
+}
+
+// 外部の URL を別タブで開くリンクの HTML。http(s) 以外の URL には href を付けず、文字だけを表示する。
+function externalLink(url, text, className = "") {
+  const href = URL.canParse(url) && /^https?:$/.test(new URL(url).protocol) ? ` href="${escapeHtml(url)}"` : "";
+  const cls = className ? ` class="${escapeHtml(className)}"` : "";
+  return `<a${href} target="_blank" rel="noopener noreferrer"${cls}>${escapeHtml(text)}</a>`;
+}

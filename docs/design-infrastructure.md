@@ -84,7 +84,7 @@ ambiance-blogdog/
 ├── public/                           # Worker に組み込む画面のファイル
 │   ├── admin.html                    # 管理画面
 │   ├── viewer.html                   # ビューワー
-│   ├── api.js                        # /api/* の呼び出し（ログイン期限切れ時は再読み込み）
+│   ├── api.js                        # 両画面の共通処理: /api/* の呼び出し（ログイン期限切れ時は再読み込み）、外部由来の値のエスケープ
 │   └── style.css
 ├── .github/
 │   └── workflows/

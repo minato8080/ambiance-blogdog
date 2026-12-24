@@ -123,7 +123,7 @@
       function renderKeywords(keywords) {
         document.getElementById("keywordsCount").textContent = `${keywords.length} keywords`;
         document.getElementById("keywordsContainer").innerHTML = keywords.length
-          ? keywords.map(kw => `<span style="background:#2d2d2d;border:1px solid #3c4043;border-radius:12px;padding:4px 12px;font-size:13px;color:#e8eaed">${kw}</span>`).join("")
+          ? keywords.map(kw => `<span style="background:#2d2d2d;border:1px solid #3c4043;border-radius:12px;padding:4px 12px;font-size:13px;color:#e8eaed">${escapeHtml(kw)}</span>`).join("")
           : `<span style="color:#9aa0a6;font-size:13px">キーワードなし（クローラー未実行）</span>`;
       }
 
@@ -164,11 +164,11 @@
         document.getElementById("blogsBody").innerHTML = page.map(b => `
           <tr>
             <td>
-              <div><a href="${b.blog_url}" target="_blank">${b.blog_url}</a></div>
-              ${b.name ? `<div style="font-size:11px;color:#9aa0a6;margin-top:2px">${b.name}</div>` : ""}
+              <div>${externalLink(b.blog_url, b.blog_url)}</div>
+              ${b.name ? `<div style="font-size:11px;color:#9aa0a6;margin-top:2px">${escapeHtml(b.name)}</div>` : ""}
             </td>
-            <td><span class="badge badge-${b.status}">${b.status}</span></td>
-            <td class="col-errors" style="color:${b.error_count > 0 ? '#ca4c4c' : '#9aa0a6'}">${b.error_count}</td>
+            <td><span class="badge badge-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span></td>
+            <td class="col-errors" style="color:${b.error_count > 0 ? '#ca4c4c' : '#9aa0a6'}">${escapeHtml(b.error_count)}</td>
             <td class="col-synced" style="color:#9aa0a6">${b.last_synced_at ? fmtDate(b.last_synced_at) : "—"}</td>
             <td class="col-discovered" style="color:#9aa0a6">${fmtDate(b.discovered_at)}</td>
           </tr>
