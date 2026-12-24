@@ -15,7 +15,8 @@
 | ------------------------- | ------------------------------------------------- | ----------- |
 | **OpenAI Embeddings API** | `text-embedding-3-small` でベクトル生成           | APIキー必須 |
 | **Neon**                  | PostgreSQL + pgvector（ベクトルDB）               | 無料枠      |
-| **Firebase Hosting**      | 管理画面・ビューワー（静的HTML）                  | 無料枠      |
+| **Cloudflare Workers**    | 管理画面・ビューワーの配信、API の中継            | 無料枠      |
+| **Cloudflare Access**     | 利用者のログイン                                  | 無料枠      |
 | **GCP Cloud Run**         | Go API サーバー（`blogdog-api`、asia-northeast1） | —           |
 | **GCP Cloud Run Jobs**    | クローラー フェーズ別5ジョブ                      | —           |
 | **GCP Cloud Scheduler**   | Cloud Run Jobs の定期実行トリガー                 | —           |
@@ -52,6 +53,16 @@ cp .env.example .env
 docker compose up -d
 ```
 
+画面は Worker をローカルで起動して開く（`http://localhost:8787`）。ログイン済みの状態を再現するため、Access の設定は不要。
+
+```bash
+cd worker
+cp .env.example .env
+# .env を編集して API_KEY を API サーバーと同じ値にする
+npm ci
+npm run dev
+```
+
 ### マイグレーション
 
 ```bash
@@ -75,7 +86,7 @@ make db-reset DB_URL=pgx5://user:pass@host:5432/dbname?sslmode=disable
 | `PORT`                 | `8080`     | サーバーポート                          |
 | `DATABASE_URL`         | —          | PostgreSQL接続文字列                    |
 | `OPENAI_API_KEY`       | —          | OpenAI APIキー                          |
-| `API_KEY`              | —          | 管理系エンドポイントの認証キー          |
+| `API_KEY`              | —          | 全エンドポイントの認証キー              |
 | `CRAWL_CONCURRENCY`    | `5`        | OpenAI API並列呼び出し数上限            |
 | `EMBED_MAX_CHARS`      | `1000`     | Embeddingに使用するテキストの最大文字数 |
 | `CORS_ALLOWED_ORIGINS` | `*`        | 許可CORSオリジン（カンマ区切り）        |
@@ -106,6 +117,7 @@ make db-reset DB_URL=pgx5://user:pass@host:5432/dbname?sslmode=disable
 
 ```
 GET /similar?url=https://example.hatenablog.com/entry/...&limit=5
+Authorization: Bearer <API_KEY>
 ```
 
 | パラメータ | 必須 | 説明                                 |
@@ -134,13 +146,13 @@ GET /similar?url=https://example.hatenablog.com/entry/...&limit=5
 }
 ```
 
-### `GET /blogs` — 収集済みブログ一覧（APIキー認証必須）
+### `GET /blogs` — 収集済みブログ一覧
 
-### `GET /stats` — クロール統計情報（APIキー認証必須）
+### `GET /stats` — クロール統計情報
 
-### `GET /keywords` — クローラーキーワード一覧（APIキー認証必須）
+### `GET /keywords` — クローラーキーワード一覧
 
-管理系エンドポイントは `Authorization: Bearer <API_KEY>` ヘッダーが必要。
+全エンドポイントで `Authorization: Bearer <API_KEY>` ヘッダーが必要。ブラウザからは Cloudflare Access でログインし、Worker の `/api/similar` などを経由して呼び出す。
 
 ## クローラー動作
 
@@ -199,7 +211,7 @@ CRAWLER_PHASE=syncer go run ./cmd/crawler/
 ### 構成
 
 ```
-Firebase Hosting  ── 管理画面・ビューワー（静的HTML）
+Cloudflare        ── ログイン（Access）、画面の配信と API の中継（Workers）
 Cloud Run         ── Go API サーバー（blogdog-api）
 Cloud Run Jobs    ── クローラー（フェーズ別5ジョブ）
 Cloud Scheduler   ── 各ジョブの定期実行トリガー
@@ -212,16 +224,19 @@ Neon              ── PostgreSQL + pgvector
 `master` ブランチへのpushでGitHub Actionsが自動デプロイする。
 
 1. APIイメージ・クローラーイメージをビルドしてArtifact Registryにpush
-2. Cloud Run（API）をデプロイ
-3. 全クローラー Jobs のイメージを更新
-4. Cloud RunのURLを取得して `public/config.js` を生成
-5. Firebase Hostingにデプロイ
+2. Cloudflare Worker をデプロイ
+3. Cloud Run（API）をデプロイ
+4. 全クローラー Jobs のイメージを更新
+
+初回は `docs/operations.md` の「Cloudflare の初期設定と切り替え」を先に行う。
 
 必要なGitHub Secrets:
 
 | Secret名     | 説明                                     |
 | ------------ | ---------------------------------------- |
 | `GCP_SA_KEY` | サービスアカウントJSONのbase64エンコード |
+| `CLOUDFLARE_API_TOKEN` | Workers の編集権限を持つAPIトークン |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare のアカウントID |
 
 ## ライセンス
 

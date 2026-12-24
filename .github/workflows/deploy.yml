@@ -38,6 +38,25 @@ jobs:
           docker push ${{ env.REGISTRY }}/crawler:${{ github.sha }}
           docker push ${{ env.REGISTRY }}/crawler:latest
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Deploy web Worker to Cloudflare
+        # API より先に更新する。失敗したときに API だけがキー必須になって画面が使えなくなるのを防ぐため。
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          API_URL=$(gcloud run services describe blogdog-api \
+            --region=${{ env.REGION }} \
+            --project=${{ env.PROJECT_ID }} \
+            --format="value(status.url)")
+          test -n "$API_URL"
+          npm ci
+          npx wrangler deploy --var "API_ORIGIN:${API_URL}"
+
       - name: Deploy API to Cloud Run
         run: |
           gcloud run deploy blogdog-api \
@@ -55,16 +74,3 @@ jobs:
               --region=${{ env.REGION }} \
               --project=${{ env.PROJECT_ID }}
           done
-
-      - name: Set API URL in config.js
-        run: |
-          API_URL=$(gcloud run services describe blogdog-api \
-            --region=${{ env.REGION }} \
-            --project=${{ env.PROJECT_ID }} \
-            --format="value(status.url)")
-          echo "const API_BASE_URL = \"${API_URL}\";" > public/config.js
-
-      - name: Deploy Firebase Hosting
-        # 15.34.2 では Service Usage API の確認が 403 になるため、最後に成功した版に固定する。
-        # 上げる場合はサービスアカウントに Service Usage Consumer を付けてから変更すること。
-        run: npx --yes firebase-tools@15.26.0 deploy --only hosting --project=ambiance-blogdog --non-interactive

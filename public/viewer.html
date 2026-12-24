@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0f1115" />
     <title>Ambiance Blogdog</title>
     <link rel="stylesheet" href="style.css" />
-    <script src="config.js"></script>
+    <script src="api.js"></script>
   </head>
   <body>
     <div class="app app--narrow">
@@ -68,8 +68,8 @@
         resBox.innerHTML = "Loading...";
 
         try {
-          const res = await fetch(
-            `${API_BASE_URL}/similar?url=${encodeURIComponent(url)}`,
+          const res = await apiFetch(
+            `/similar?url=${encodeURIComponent(url)}`,
           );
           const data = await res.json();
           renderResult(data);
@@ -84,7 +84,7 @@
         resBox.innerHTML = "Loading...";
 
         try {
-          const res = await fetch(`${API_BASE_URL}/random`);
+          const res = await apiFetch("/random");
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             resBox.innerHTML = err.message || "Error fetching random article";

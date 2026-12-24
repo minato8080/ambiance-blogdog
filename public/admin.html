@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0f1115" />
     <title>Ambiance Blogdog — Admin</title>
     <link rel="stylesheet" href="style.css" />
-    <script src="config.js"></script>
+    <script src="api.js"></script>
   </head>
   <body>
     <div class="app">
@@ -14,9 +14,7 @@
       <div class="subtitle">Admin Dashboard</div>
 
       <div class="auth">
-        <input id="apiKey" type="password" placeholder="API Key" />
-        <button onclick="load()">Load</button>
-        <button class="secondary" onclick="clearKey()">Clear</button>
+        <button onclick="load()">Reload</button>
       </div>
       <div id="message"></div>
 
@@ -69,48 +67,22 @@
       let activeStatus = "";
       let currentPage = 1;
 
-      function savedKey() {
-        return localStorage.getItem("admin_api_key") || "";
-      }
-
-      window.onload = () => {
-        const k = savedKey();
-        if (k) {
-          document.getElementById("apiKey").value = k;
-          load();
-        }
-      };
-
-      function clearKey() {
-        localStorage.removeItem("admin_api_key");
-        document.getElementById("apiKey").value = "";
-        document.getElementById("statsSection").style.display = "none";
-        setMessage("");
-      }
+      window.onload = load;
 
       function setMessage(msg) {
         document.getElementById("message").textContent = msg;
       }
 
       async function load() {
-        const key = document.getElementById("apiKey").value.trim();
-        if (!key) { setMessage("API Key を入力してください"); return; }
-        localStorage.setItem("admin_api_key", key);
         setMessage("");
-
-        const headers = { Authorization: "Bearer " + key };
 
         try {
           const [statsRes, blogsRes, keywordsRes] = await Promise.all([
-            fetch(`${API_BASE_URL}/stats`, { headers }),
-            fetch(`${API_BASE_URL}/blogs`, { headers }),
-            fetch(`${API_BASE_URL}/keywords`, { headers }),
+            apiFetch("/stats"),
+            apiFetch("/blogs"),
+            apiFetch("/keywords"),
           ]);
 
-          if (statsRes.status === 401 || blogsRes.status === 401 || keywordsRes.status === 401) {
-            setMessage("認証失敗: API Key が正しくありません");
-            return;
-          }
           if (!statsRes.ok || !blogsRes.ok || !keywordsRes.ok) {
             setMessage("データ取得に失敗しました");
             return;

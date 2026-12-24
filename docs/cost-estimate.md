@@ -69,10 +69,10 @@ Cloud Run の無料枠（月 180,000 vCPU秒 / 360,000 GiB秒、プロジェク�
 - `006_articles_embedding_halfvec` で `halfvec(512)` に変換し IVFFlat を削除した後の実測（2026-11-02）: DB 全体 **77MB**（`articles` 66MB）
 - コンピュート時間（起動中の接続時間）による課金は本ドキュメントでは未計測。Neon Dashboard の Usage タブで確認すること
 
-### Firebase Hosting
+### Cloudflare Workers / Access
 
-- `public/` 配下の静的ファイル（`admin.html`, `viewer.html`, `config.js`, `style.css`)のみ
-- Spark（無料）プランの範囲（10GB保存 / 360MB転送/日）で十分収まる想定 → **$0/月**
+- Workers（`blogdog-web`）: 画面と API の呼び出しがすべて Worker を通る。無料枠は1日10万リクエスト（アカウント全体で共有） → **$0/月**
+- Access: 無料枠は50人まで（アカウント全体で共有） → **$0/月**
 
 ---
 
@@ -85,7 +85,7 @@ Cloud Run の無料枠（月 180,000 vCPU秒 / 360,000 GiB秒、プロジェク�
 | OpenAI Embeddings API | $0.01未満 |
 | Cloud Run（APIサーバー） | $0（無料枠内、要トラフィック確認） |
 | Neon（PostgreSQL） | 未確認（ストレージ 77MB、2026-11-02 実測。無料枠内の見込み） |
-| Firebase Hosting | $0 |
+| Cloudflare Workers / Access | $0（無料枠内、アカウント全体で共有） |
 | **合計** | **概ね $0.2〜1/月**（Neon・APIトラフィックが無料枠を超えない前提） |
 
 クローラーを週1回にしたことで、GCPの計算コスト自体はもともと無料枠内だったため大きくは変わらないが、**Neonへの書き込み量とOpenAI APIの呼び出し頻度が下がる**ことで、データ増加ペース・API課金の両方を抑えられる。またdiscovery/historical/recentをgatherに統合したことでCloud Schedulerが無料枠（3ジョブ）に収まり、$0.20/月の削減になった。
