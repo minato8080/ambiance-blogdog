@@ -3,6 +3,9 @@ info:
   title: Blog Finder API
   version: "1.0.0"
 
+security:
+  - apiKey: []
+
 paths:
   /similar:
     get:
@@ -60,6 +63,10 @@ paths:
                 message: "embedding service is unavailable"
 
 components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
   schemas:
     SimilarResponse:
       type: object

@@ -3,3 +3,5 @@
 /crawler
 /.firebase
 /eval-data/
+/worker/node_modules/
+/worker/.wrangler/

@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "blogdog-web",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // 画面は Static Assets ではなく Text モジュールとして Worker に組み込む。
+  // Static Assets を使うと ctx.access が Worker に渡らず、ログイン済みかを検証できないため。
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html", "**/*.css", "**/public/*.js"], "fallthrough": true }
+  ],
+  // 本番の値はデプロイ時に --var で上書きする（.github/workflows/deploy.yml）。
+  "vars": { "API_ORIGIN": "http://localhost:8080" },
+  // wrangler dev でのみ使われる疑似ログイン。本番の ctx.access には影響しない。
+  "access": {
+    "dev": { "aud": "local-dev", "identity": { "email": "dev@example.com" } }
+  }
+}

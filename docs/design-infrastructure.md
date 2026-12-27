@@ -15,6 +15,8 @@
 | ULID生成                   | `github.com/oklog/ulid/v2`                |
 | テスト                     | `testing` + `github.com/stretchr/testify` |
 | コンテナ                   | Docker / docker-compose                   |
+| 画面・API の入口           | Cloudflare Workers（TypeScript、Wrangler） |
+| 利用者のログイン           | Cloudflare Access                         |
 
 ---
 
@@ -72,14 +74,21 @@ ambiance-blogdog/
 │   ├── 006_articles_embedding_halfvec.{up,down}.sql  # embedding を halfvec(512) に変換、IVFFlat 削除
 │   ├── 007_articles_embedding_storage_main.{up,down}.sql  # embedding を行内保存（STORAGE MAIN）に変更
 │   └── embed.go
-├── public/                           # Firebase Hosting デプロイ対象
+├── worker/                           # 画面の配信と API の中継を行う Cloudflare Worker
+│   ├── src/
+│   │   ├── index.ts                  # エントリポイント（public/ のファイルを組み込む）
+│   │   └── app.ts                    # ログイン検証・画面配信・/api/* の中継
+│   ├── test/app.test.ts
+│   ├── wrangler.jsonc
+│   └── package.json
+├── public/                           # Worker に組み込む画面のファイル
 │   ├── admin.html                    # 管理画面
 │   ├── viewer.html                   # ビューワー
-│   ├── config.js                     # API URL設定（ローカル: localhost:8080、本番: CI/CDで上書き）
+│   ├── api.js                        # 両画面の共通処理: /api/* の呼び出し（ログイン期限切れ時は再読み込み）、外部由来の値のエスケープ
 │   └── style.css
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml                # CI/CD（master push → Cloud Run / Firebase デプロイ）
+│       └── deploy.yml                # CI/CD（master push → Cloud Run / Cloudflare Workers デプロイ）
 ├── open-api/
 │   └── similar.yaml                  # OpenAPI仕様
 ├── config/
@@ -105,11 +114,18 @@ ambiance-blogdog/
 | `DATABASE_URL`          | —（必須）               | PostgreSQL接続文字列                          |
 | `OPENAI_API_KEY`        | —（必須）               | OpenAI APIキー                                |
 | `OPENAI_EMBEDDING_MODEL`| `text-embedding-3-small`| 使用するEmbeddingモデル名。次元数は `embedding.Dimensions`（512）固定で API に指定するため、`dimensions` 指定に対応したモデル（text-embedding-3 系）に限る |
-| `API_KEY`               | —（必須）               | 管理系エンドポイントの認証キー                |
+| `API_KEY`               | —（必須）               | 全エンドポイントの認証キー。Worker の Secret `API_KEY` と同じ値にする |
 | `CRAWL_CONCURRENCY`     | `5`                     | OpenAI API 並列呼び出し数上限                 |
 | `EMBED_MAX_CHARS`       | `1000`                  | `/similar` オンデマンド解析時に Embedding に使う本文の最大文字数（indexer/syncer は RSS 本文の先頭500文字固定で、この値は使わない） |
 | `CORS_ALLOWED_ORIGINS`  | `*`                     | 許可CORSオリジン（カンマ区切り）              |
 | `LOG_LEVEL`             | `info`                  | ログレベル（debug/info/warn/error）           |
+
+### Cloudflare Worker
+
+| 変数名       | 種類   | 説明                                                                    |
+| ------------ | ------ | ----------------------------------------------------------------------- |
+| `API_ORIGIN` | 変数   | Cloud Run の API の URL。デプロイ時に `--var` で渡す                    |
+| `API_KEY`    | Secret | API の `API_KEY` と同じ値。`npx wrangler secret put API_KEY` で登録する |
 
 ### クローラー固有
 
@@ -144,8 +160,9 @@ ambiance-blogdog/
 
 - **開発環境**: Docker Compose（Go + PostgreSQL + pgvector）
 - **本番環境**:
-  - Firebase Hosting — 静的HTML（無料枠）
-  - Cloud Run — Go API（`blogdog-api`、asia-northeast1）
+  - Cloudflare Workers — 画面の配信と API の中継（`blogdog-web`、無料枠）。URL は `https://blogdog-web.minato8080-apps.workers.dev`
+  - Cloudflare Access — 利用者のログイン（無料枠、50人まで）。許可するのは Cloudflare アカウントのメンバーだけで、ログインの有効期間は24時間
+  - Cloud Run — Go API（`blogdog-api`、asia-northeast1）。全エンドポイントが APIキー必須で、Worker からのみ呼び出す
   - Cloud Run Jobs — Goクローラー 3ジョブ（毎週日曜 JST、パイプライン順に実行）
     - `blogdog-crawler-gather` — 毎週日曜 3:00 JST（discovery → historical → recent を順次実行）
     - `blogdog-crawler-indexer` — 毎週日曜 4:00 JST
@@ -153,6 +170,21 @@ ambiance-blogdog/
     - `blogdog-crawler-gather` は作成済み（2026-11-02 のデプロイで確認）。スケジューラーと旧 discovery / historical / recent ジョブの整理状況は未確認（`docs/tasks.md` §10）
   - Cloud Scheduler — 各ジョブのトリガー（`CRAWLER_PHASE` 環境変数でフェーズ選択）。無料枠3ジョブ以内に収まる。運用コマンドは `docs/operations.md` を参照
   - Neon — PostgreSQL + pgvector（無料枠）
+
+### 認証
+
+```
+ブラウザ → Cloudflare Access（ログイン） → Worker（blogdog-web） → Cloud Run（blogdog-api） → Neon
+```
+
+1. Access が Worker 全体を保護し、許可した利用者だけを通す
+2. Worker は `ctx.access` でログイン済みかを確かめ、なければ画面も含めて 403 を返す（Access の設定漏れで公開されないようにするため）
+3. Worker は `/api/similar` などを API の `/similar` などに中継し、`API_KEY` を付ける。ブラウザの Cookie や JWT は API に渡さない
+4. API は `API_KEY` のないリクエストを 401 で拒否する。Cloud Run の URL を直接呼んでもログインは回避できない
+
+> 画面は Workers の Static Assets ではなく Text モジュールとして Worker に組み込む。Static Assets を使うと `ctx.access` が Worker に渡らないため。画面のファイルを追加するときは `worker/src/index.ts` の `pages` にも追加する。
+>
+> Workers の無料枠（1日10万リクエスト）と Access の人数枠は Cloudflare アカウント全体で共有する。DB とクローラーを Cloudflare に移していないのも、無料枠を他のプロジェクトと共有しているため。
 
 ### 監視・ログ
 
@@ -163,9 +195,11 @@ ambiance-blogdog/
 
 - `master` push → GitHub Actions が自動デプロイ
   1. Docker イメージをビルドして Artifact Registry（asia-northeast1）に push
-  2. Cloud Run（API）をデプロイ
-  3. 全クローラー Jobs のイメージを更新
-  4. Cloud Run の URL を取得して `public/config.js` を生成
-  5. Firebase Hosting にデプロイ
-- Firebase Hosting のデプロイは `firebase-tools@15.26.0` に固定している。バージョン未固定だった 2026-11-02 の実行では 15.34.2 が使われ、Service Usage API の確認が 403（`serviceusage.services.get` 権限なし）で失敗した。最後に成功した 2026-08-08 の実行は 15.26.0。バージョンを上げる場合は、先にサービスアカウントへ Service Usage Consumer ロールを付ける
-- 必要な GitHub Secrets: `GCP_SA_KEY`（サービスアカウントJSONのbase64）
+  2. Cloudflare Worker をデプロイ（API の URL は Cloud Run から取得）
+  3. Cloud Run（API）をデプロイ
+  4. 全クローラー Jobs のイメージを更新
+- 必要な GitHub Secrets:
+  - `GCP_SA_KEY`（サービスアカウントJSONのbase64）
+  - `CLOUDFLARE_API_TOKEN`（Workers の編集権限を持つトークン）
+  - `CLOUDFLARE_ACCOUNT_ID`
+- 初回の設定手順は `docs/operations.md` の「Cloudflare の初期設定と切り替え」を参照

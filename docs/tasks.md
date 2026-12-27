@@ -150,4 +150,16 @@
 - [x] master へデプロイ（2026-11-02、PR #3 → develop、PR #4 → master、run 41434664308。API リビジョン `blogdog-api-00013-d86`）。`/random` の応答（日本からのクライアント計測）は約0.40〜0.46秒 → 約0.30〜0.34秒
 - [ ] `evalsearch dbcheck` で本番の容量と実行時間を確認
 - [x] Deploy の Firebase Hosting が 403（`serviceusage.services.get` 権限なし）で失敗する問題に対応: `firebase-tools@15.26.0`（最後に成功した版）に固定
-- [ ] 固定後の master デプロイで Firebase Hosting の手順が成功することを確認
+- [x] 固定後の master デプロイで Firebase Hosting の手順が成功することを確認（2026-11-02、run 41440379221）
+
+## 13. 画面と認証の Cloudflare 移行
+
+画面を Firebase Hosting から Cloudflare Workers に移し、Cloudflare Access で画面と API の全体をログイン必須にする。DB（Neon）・API（Cloud Run）・クローラー（Cloud Run Jobs）は据え置き。設計は `docs/design-infrastructure.md` の「認証」を参照。
+
+- [x] `worker/` を追加（ログイン検証・画面配信・`/api/*` の中継）
+- [x] API の全エンドポイントを APIキー必須に変更
+- [x] 管理画面の APIキー入力と localStorage への保存を廃止
+- [x] `deploy.yml` のデプロイ先を Firebase Hosting から Cloudflare Workers に変更
+- [x] Cloudflare の初期設定（`docs/operations.md` の手順1〜5、2026-12-27）。未ログインではログイン画面へ転送され、ログイン後に検索と管理画面が本番データで動くことを確認。許可していないアカウントの拒否は未確認
+- [ ] master へのデプロイと Firebase Hosting の停止（同 手順6〜7）
+- [ ] 本番でログインの動作と、Cloud Run の URL への直接アクセスが 401 になることを確認

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0f1115" />
     <title>Ambiance Blogdog — Admin</title>
     <link rel="stylesheet" href="style.css" />
-    <script src="config.js"></script>
+    <script src="api.js"></script>
   </head>
   <body>
     <div class="app">
@@ -14,9 +14,7 @@
       <div class="subtitle">Admin Dashboard</div>
 
       <div class="auth">
-        <input id="apiKey" type="password" placeholder="API Key" />
-        <button onclick="load()">Load</button>
-        <button class="secondary" onclick="clearKey()">Clear</button>
+        <button onclick="load()">Reload</button>
       </div>
       <div id="message"></div>
 
@@ -69,48 +67,22 @@
       let activeStatus = "";
       let currentPage = 1;
 
-      function savedKey() {
-        return localStorage.getItem("admin_api_key") || "";
-      }
-
-      window.onload = () => {
-        const k = savedKey();
-        if (k) {
-          document.getElementById("apiKey").value = k;
-          load();
-        }
-      };
-
-      function clearKey() {
-        localStorage.removeItem("admin_api_key");
-        document.getElementById("apiKey").value = "";
-        document.getElementById("statsSection").style.display = "none";
-        setMessage("");
-      }
+      window.onload = load;
 
       function setMessage(msg) {
         document.getElementById("message").textContent = msg;
       }
 
       async function load() {
-        const key = document.getElementById("apiKey").value.trim();
-        if (!key) { setMessage("API Key を入力してください"); return; }
-        localStorage.setItem("admin_api_key", key);
         setMessage("");
-
-        const headers = { Authorization: "Bearer " + key };
 
         try {
           const [statsRes, blogsRes, keywordsRes] = await Promise.all([
-            fetch(`${API_BASE_URL}/stats`, { headers }),
-            fetch(`${API_BASE_URL}/blogs`, { headers }),
-            fetch(`${API_BASE_URL}/keywords`, { headers }),
+            apiFetch("/stats"),
+            apiFetch("/blogs"),
+            apiFetch("/keywords"),
           ]);
 
-          if (statsRes.status === 401 || blogsRes.status === 401 || keywordsRes.status === 401) {
-            setMessage("認証失敗: API Key が正しくありません");
-            return;
-          }
           if (!statsRes.ok || !blogsRes.ok || !keywordsRes.ok) {
             setMessage("データ取得に失敗しました");
             return;
@@ -151,7 +123,7 @@
       function renderKeywords(keywords) {
         document.getElementById("keywordsCount").textContent = `${keywords.length} keywords`;
         document.getElementById("keywordsContainer").innerHTML = keywords.length
-          ? keywords.map(kw => `<span style="background:#2d2d2d;border:1px solid #3c4043;border-radius:12px;padding:4px 12px;font-size:13px;color:#e8eaed">${kw}</span>`).join("")
+          ? keywords.map(kw => `<span style="background:#2d2d2d;border:1px solid #3c4043;border-radius:12px;padding:4px 12px;font-size:13px;color:#e8eaed">${escapeHtml(kw)}</span>`).join("")
           : `<span style="color:#9aa0a6;font-size:13px">キーワードなし（クローラー未実行）</span>`;
       }
 
@@ -192,11 +164,11 @@
         document.getElementById("blogsBody").innerHTML = page.map(b => `
           <tr>
             <td>
-              <div><a href="${b.blog_url}" target="_blank">${b.blog_url}</a></div>
-              ${b.name ? `<div style="font-size:11px;color:#9aa0a6;margin-top:2px">${b.name}</div>` : ""}
+              <div>${externalLink(b.blog_url, b.blog_url)}</div>
+              ${b.name ? `<div style="font-size:11px;color:#9aa0a6;margin-top:2px">${escapeHtml(b.name)}</div>` : ""}
             </td>
-            <td><span class="badge badge-${b.status}">${b.status}</span></td>
-            <td class="col-errors" style="color:${b.error_count > 0 ? '#ca4c4c' : '#9aa0a6'}">${b.error_count}</td>
+            <td><span class="badge badge-${escapeHtml(b.status)}">${escapeHtml(b.status)}</span></td>
+            <td class="col-errors" style="color:${b.error_count > 0 ? '#ca4c4c' : '#9aa0a6'}">${escapeHtml(b.error_count)}</td>
             <td class="col-synced" style="color:#9aa0a6">${b.last_synced_at ? fmtDate(b.last_synced_at) : "—"}</td>
             <td class="col-discovered" style="color:#9aa0a6">${fmtDate(b.discovered_at)}</td>
           </tr>

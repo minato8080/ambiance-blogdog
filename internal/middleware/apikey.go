@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"strings"
 )
@@ -11,7 +12,7 @@ func APIKey(key string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			auth := r.Header.Get("Authorization")
 			token, ok := strings.CutPrefix(auth, "Bearer ")
-			if !ok || token != key {
+			if !ok || subtle.ConstantTimeCompare([]byte(token), []byte(key)) != 1 {
 				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 				return
 			}

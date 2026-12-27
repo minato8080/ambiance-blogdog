@@ -64,14 +64,13 @@ func run() error {
 	mux := http.NewServeMux()
 	mux.Handle("GET /similar", handler.NewSimilarHandler(articleRepo, blogRepo, embedClient, hatenaPlatformID, cfg.EmbedMaxChars))
 	mux.Handle("GET /random", handler.NewRandomHandler(articleRepo, blogRepo))
-	mux.Handle("GET /blogs", middleware.APIKey(cfg.APIKey)(handler.NewBlogsHandler(blogRepo)))
-	mux.Handle("GET /stats", middleware.APIKey(cfg.APIKey)(handler.NewStatsHandler(blogRepo, articleRepo)))
-	mux.Handle("GET /keywords", middleware.APIKey(cfg.APIKey)(handler.NewKeywordsHandler(keywordRepo)))
+	mux.Handle("GET /blogs", handler.NewBlogsHandler(blogRepo))
+	mux.Handle("GET /stats", handler.NewStatsHandler(blogRepo, articleRepo))
+	mux.Handle("GET /keywords", handler.NewKeywordsHandler(keywordRepo))
 
-	corsMiddleware := buildCORSMiddleware(cfg.CORSAllowedOrigins)
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      middleware.Logger(corsMiddleware(mux)),
+		Handler:      buildHandler(cfg.APIKey, cfg.CORSAllowedOrigins, mux),
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -97,6 +96,12 @@ func run() error {
 		defer shutdownCancel()
 		return srv.Shutdown(shutdownCtx)
 	}
+}
+
+// buildHandler は全エンドポイントを APIキー必須にする。
+// 利用者のログインは Cloudflare Access が担い、API を呼ぶのはキーを持つ Worker だけになる。
+func buildHandler(apiKey string, corsOrigins []string, routes http.Handler) http.Handler {
+	return middleware.Logger(buildCORSMiddleware(corsOrigins)(middleware.APIKey(apiKey)(routes)))
 }
 
 func newPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {

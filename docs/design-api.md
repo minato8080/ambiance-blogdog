@@ -4,11 +4,28 @@
 
 | メソッド | パス        | 認証    | 説明                         |
 | -------- | ----------- | ------- | ---------------------------- |
-| `GET`    | `/similar`  | 不要    | 類似記事取得                 |
-| `GET`    | `/random`   | 不要    | ランダム記事 + 類似記事取得  |
+| `GET`    | `/similar`  | APIキー | 類似記事取得                 |
+| `GET`    | `/random`   | APIキー | ランダム記事 + 類似記事取得  |
 | `GET`    | `/blogs`    | APIキー | 収集済みブログ一覧（管理用） |
 | `GET`    | `/stats`    | APIキー | クロール統計情報（管理用）   |
 | `GET`    | `/keywords` | APIキー | クローラーキーワード一覧（管理用） |
+
+---
+
+> 全エンドポイントで `Authorization: Bearer <API_KEY>` が必須。キーを持つのは Cloudflare Worker だけで、利用者は Cloudflare Access でログインし、Worker の `/api/similar` などを経由して呼び出す（`design-infrastructure.md` の「認証」）。
+>
+> キーが不正な場合、API はどのエンドポイントでも 401 `{"error":"unauthorized"}` を返す。Worker はこれを 502 `API_KEY_REJECTED` に変えて返す。
+
+### Worker が返すエラー
+
+| HTTPステータス | コード               | 説明                                        |
+| -------------- | -------------------- | ------------------------------------------- |
+| 403            | `ACCESS_REQUIRED`    | Cloudflare Access を通っていない            |
+| 404            | `NOT_FOUND`          | 画面または中継対象の API が存在しない       |
+| 405            | `METHOD_NOT_ALLOWED` | GET 以外                                    |
+| 502            | `API_UNREACHABLE`    | API に接続できない（30秒でタイムアウト）    |
+| 502            | `API_KEY_REJECTED`   | Worker と API の `API_KEY` が一致していない |
+| 503            | `NOT_CONFIGURED`     | Worker の `API_ORIGIN` / `API_KEY` が未設定 |
 
 ---
 
