@@ -160,8 +160,8 @@ ambiance-blogdog/
 
 - **開発環境**: Docker Compose（Go + PostgreSQL + pgvector）
 - **本番環境**:
-  - Cloudflare Workers — 画面の配信と API の中継（`blogdog-web`、無料枠）
-  - Cloudflare Access — 利用者のログイン（無料枠、50人まで）
+  - Cloudflare Workers — 画面の配信と API の中継（`blogdog-web`、無料枠）。URL は `https://blogdog-web.minato8080-apps.workers.dev`
+  - Cloudflare Access — 利用者のログイン（無料枠、50人まで）。許可するのは Cloudflare アカウントのメンバーだけで、ログインの有効期間は24時間
   - Cloud Run — Go API（`blogdog-api`、asia-northeast1）。全エンドポイントが APIキー必須で、Worker からのみ呼び出す
   - Cloud Run Jobs — Goクローラー 3ジョブ（毎週日曜 JST、パイプライン順に実行）
     - `blogdog-crawler-gather` — 毎週日曜 3:00 JST（discovery → historical → recent を順次実行）
