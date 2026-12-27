@@ -162,5 +162,5 @@
 - [x] `deploy.yml` のデプロイ先を Firebase Hosting から Cloudflare Workers に変更
 - [x] Cloudflare の初期設定（`docs/operations.md` の手順1〜5、2026-12-27）。未ログインではログイン画面へ転送され、ログイン後に検索と管理画面が本番データで動くことを確認。許可していないアカウントの拒否は未確認
 - [x] master へのデプロイ（同 手順6、2026-12-27、PR #7、run 52080462670）
-- [ ] Firebase Hosting の停止（同 手順7）
+- [x] Firebase Hosting の停止（同 手順7、2026-12-27。旧URLが404になることを確認）
 - [x] 本番でログインの動作と、Cloud Run の URL への直接アクセスが 401 になることを確認（2026-12-27、全エンドポイント）
